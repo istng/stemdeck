@@ -8,11 +8,32 @@ from pathlib import Path
 
 from yt_dlp import YoutubeDL
 
-from app.core.config import FFMPEG_DIR
+from app.core.config import (
+    FFMPEG_DIR,
+    YTDLP_COOKIES_FILE,
+    YTDLP_COOKIES_FROM_BROWSER,
+    YTDLP_REMOTE_COMPONENTS,
+)
 from app.core.models import Job, JobCancelled, _set
 from app.core.settings import get_max_duration_sec, get_video_max_height
 
 logger = logging.getLogger("stemdeck.download")
+
+
+def _auth_opts() -> dict:
+    """Extra yt-dlp options for reliably reaching YouTube's CDN (see #config
+    STEMDECK_YTDLP_* env vars). Merged into every YoutubeDL() built below."""
+    opts: dict = {}
+    if YTDLP_REMOTE_COMPONENTS:
+        opts["remote_components"] = [
+            c.strip() for c in YTDLP_REMOTE_COMPONENTS.split(",") if c.strip()
+        ]
+    if YTDLP_COOKIES_FILE:
+        opts["cookiefile"] = YTDLP_COOKIES_FILE
+    elif YTDLP_COOKIES_FROM_BROWSER:
+        opts["cookiesfrombrowser"] = (YTDLP_COOKIES_FROM_BROWSER, None, None, None)
+    return opts
+
 
 _MAX_RETRIES = 3
 _RETRY_BACKOFF = (2, 4, 8)  # seconds between attempts
@@ -292,6 +313,7 @@ def expand_playlist(url: str, limit: int) -> dict:
         "playlistend": max(1, limit) + 1,
         "allowed_extractors": _ALLOWED_PLAYLIST_EXTRACTORS,
         "socket_timeout": _SOCKET_TIMEOUT_SEC,
+        **_auth_opts(),
     }
     with YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(playlist_url, download=False) or {}
@@ -367,6 +389,7 @@ def _download_video_track(job: Job, url: str, job_dir: Path) -> None:
         "allowed_extractors": _ALLOWED_EXTRACTORS,
         "progress_hooks": [vhook],
         "socket_timeout": _SOCKET_TIMEOUT_SEC,
+        **_auth_opts(),
     }
     # Point yt-dlp at the bundled ffmpeg in case a DASH stream needs remuxing;
     # in portable builds ffmpeg is not on PATH.
@@ -409,6 +432,7 @@ def download(job: Job, url: str, job_dir: Path) -> Path:
                 "noplaylist": True,
                 "allowed_extractors": _ALLOWED_EXTRACTORS,
                 "socket_timeout": _SOCKET_TIMEOUT_SEC,
+                **_auth_opts(),
             }
         ) as ydl:
             return ydl.extract_info(url, download=False) or {}
@@ -449,6 +473,7 @@ def download(job: Job, url: str, job_dir: Path) -> Path:
         "allowed_extractors": _ALLOWED_EXTRACTORS,
         "progress_hooks": [hook],
         "socket_timeout": _SOCKET_TIMEOUT_SEC,
+        **_auth_opts(),
     }
 
     def _fetch() -> dict:

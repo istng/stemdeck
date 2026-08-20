@@ -122,6 +122,20 @@ FFPROBE_BIN = _env_path(
     FFMPEG_DIR / ("ffprobe.exe" if sys.platform.startswith("win") else "ffprobe"),
 )
 DEMUCS_MODEL = os.environ.get("STEMDECK_DEMUCS_MODEL", "htdemucs_6s").strip() or "htdemucs_6s"
+# yt-dlp's YouTube extractor requires downloading a remote JS-challenge-solver
+# component (see the yt-dlp EJS wiki page) to resolve current signature/n
+# challenges -- without it, downloads intermittently 403 at the CDN regardless
+# of format. Comma-separated list passed to yt-dlp's --remote-components;
+# empty string disables it.
+YTDLP_REMOTE_COMPONENTS = os.environ.get("STEMDECK_YTDLP_REMOTE_COMPONENTS", "ejs:github").strip()
+# Cookies from an authenticated session make YouTube's anti-bot layer far less
+# likely to 403 the download -- COOKIES_FILE (a Netscape-format cookies.txt)
+# takes priority; COOKIES_FROM_BROWSER names a browser yt-dlp can read
+# (firefox, chrome, edge, ...) installed on this machine.
+YTDLP_COOKIES_FILE = os.environ.get("STEMDECK_YTDLP_COOKIES_FILE", "").strip() or None
+YTDLP_COOKIES_FROM_BROWSER = (
+    os.environ.get("STEMDECK_YTDLP_COOKIES_FROM_BROWSER", "").strip() or None
+)
 MAX_DURATION_SEC = max(60, _env_int("STEMDECK_MAX_DURATION_SEC", 1200))  # 20 min default
 JOB_TTL_SECONDS = max(300, _env_int("STEMDECK_JOB_TTL_SECONDS", 24 * 3600))  # 24 h default
 # TTL for quarantined failed-job dirs (jobs/failed/<id>, kept for diagnostics).
